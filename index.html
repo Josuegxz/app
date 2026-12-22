@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1512" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="J & A" />
+  <title>J &amp; A — Nuestro lugar seguro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root { --bg-main: #07100d; --border-soft: rgba(52, 211, 153, 0.18); }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #123126 0%, var(--bg-main) 58%);
+      color: #ecfdf5;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(16, 35, 28, 0.92), rgba(10, 22, 18, 0.95));
+      border: 1px solid var(--border-soft);
+      backdrop-filter: blur(12px);
+    }
+    .btn-accent {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #03150e;
+      font-weight: 800;
+    }
+    .btn-accent:disabled {
+      background: rgba(30, 41, 59, 0.9);
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+    .tab-btn.active {
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 88px;
+      transform: translateX(-50%) translateY(20px);
+      background: #06281e;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #d1fae5;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 90;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #house-canvas { width: 100%; height: 270px; border-radius: 20px; display: block; }
+  </style>
+</head>
+<body class="pb-24">
+  <!-- Portada y bloqueo hasta 2027 -->
+  <section id="lock-screen" class="min-h-dvh flex items-center justify-center p-5">
+    <div class="glass-card w-full max-w-md rounded-3xl p-6 text-center space-y-5 shadow-2xl">
+      <div class="space-y-1">
+        <p class="text-[11px] uppercase tracking-[0.25em] text-emerald-300/80 font-bold">Desde el 5 de enero de 2024</p>
+        <h1 id="lock-title" class="text-3xl font-black tracking-tight text-white">J &amp; A</h1>
+        <p id="lock-subtitle" class="text-sm text-emerald-100/75">Nuestro rincón privado para 2027</p>
+      </div>
+
+      <div id="cover-preview-wrap" class="hidden rounded-2xl overflow-hidden border border-emerald-400/25 max-h-48">
+        <img id="cover-preview-img" src="" alt="Portada" class="w-full h-48 object-cover" />
+      </div>
+
+      <div class="grid grid-cols-4 gap-2">
+        <div class="rounded-2xl bg-black/35 border border-emerald-500/20 p-3">
+          <div id="cd-days" class="text-xl font-black text-emerald-300">0</div>
+          <div class="text-[10px] uppercase text-slate-300">Días</div>
+        </div>
+        <div class="rounded-2xl bg-black/35 border border-emerald-500/20 p-3">
+          <div id="cd-hours" class="text-xl font-black text-emerald-300">00</div>
+          <div class="text-[10px] uppercase text-slate-300">Hrs</div>
+        </div>
+        <div class="rounded-2xl bg-black/35 border border-emerald-500/20 p-3">
+          <div id="cd-mins" class="text-xl font-black text-emerald-300">00</div>
+          <div class="text-[10px] uppercase text-slate-300">Min</div>
+        </div>
+        <div class="rounded-2xl bg-black/35 border border-emerald-500/20 p-3">
+          <div id="cd-secs" class="text-xl font-black text-amber-300">00</div>
+          <div class="text-[10px] uppercase text-slate-300">Seg</div>
+        </div>
+      </div>
+
+      <p id="lock-status-msg" class="text-xs text-slate-300">Bloqueado hasta el 1 de enero de 2027 a las 12:00 AM.</p>
+
+      <div class="space-y-2.5">
+        <button id="btn-unlock" type="button" disabled class="btn-accent w-full py-3.5 rounded-2xl text-sm tracking-wide">
+          🔒 Bloqueado hasta 2027
+        </button>
+        <label class="block w-full py-2.5 rounded-2xl text-xs font-bold bg-black/30 border border-slate-700 text-slate-200 cursor-pointer">
+          Cambiar foto de portada
+          <input id="cover-photo-input" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Selector de perfil fijo por teléfono -->
+  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-5">
+    <div class="glass-card w-full max-w-sm rounded-3xl p-6 text-center space-y-4">
+      <h2 class="text-xl font-black text-white">¿Quién usa este celular?</h2>
+      <p class="text-xs text-slate-300">Quedará guardado en este teléfono para tus toques y cartas.</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" data-profile="Josué" class="profile-choice py-3.5 rounded-2xl font-black bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">
+          Josué
+        </button>
+        <button type="button" data-profile="Angie" class="profile-choice py-3.5 rounded-2xl font-black bg-teal-500/20 border border-teal-400/40 text-teal-200">
+          Angie
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App principal -->
+  <main id="app-shell" class="hidden max-w-2xl mx-auto p-4 space-y-4">
+    <header class="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
+      <div>
+        <div class="font-black text-base">Josué &amp; Angie</div>
+        <div id="active-profile-label" class="text-xs text-emerald-300/80">Perfil: —</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-change-profile" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
+          Cambiar
+        </button>
+        <button id="btn-lock-again" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-black/35 border border-slate-700 text-slate-200">
+          Bloquear
+        </button>
+      </div>
+    </header>
+
+    <!-- Tab: Inicio -->
+    <section id="tab-home" class="tab-panel space-y-4">
+      <div class="glass-card rounded-3xl p-5 space-y-3">
+        <div class="text-[11px] uppercase tracking-wider text-emerald-300/80 font-bold">Tiempo juntos</div>
+        <div id="together-main" class="text-lg font-black text-white">0 años • 0 meses • 0 días • 0h</div>
+        <div class="flex items-center justify-between text-xs text-slate-300">
+          <span id="together-clock" class="font-mono">00:00:00</span>
+          <span id="next-anniv-label" class="text-emerald-300">Próximo día 5: —</span>
+        </div>
+      </div>
+
+      <!-- Widget Studio -->
+      <div class="glass-card rounded-3xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-black text-sm uppercase tracking-wider text-emerald-300">Widget Studio</h2>
+          <div class="flex gap-1.5">
+            <button type="button" data-preset="Locket" class="widget-preset px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10">Locket</button>
+            <button type="button" data-preset="Gatito" class="widget-preset px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10">Gatito</button>
+            <button type="button" data-preset="Amor" class="widget-preset px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10">Amor</button>
+          </div>
+        </div>
+        <div id="widget-card" class="rounded-2xl p-4 bg-gradient-to-br from-emerald-900/70 to-slate-950 border border-emerald-400/30">
+          <div id="widget-badge" class="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">Widget • Locket</div>
+          <div id="widget-text" class="text-base font-black text-white mt-1">Pensando en ti hoy 💚</div>
+          <div id="widget-touch-status" class="text-xs text-emerald-200/80 mt-2">Sin toques recientes aún.</div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button id="btn-enable-notis" type="button" class="py-2.5 rounded-xl text-xs font-bold bg-white/10 border border-white/15">Activar notis</button>
+          <button id="btn-copy-link" type="button" class="py-2.5 rounded-xl text-xs font-bold bg-white/10 border border-white/15">Copiar enlace</button>
+          <button id="btn-send-touch" type="button" class="btn-accent py-2.5 rounded-xl text-xs col-span-2">Mandar toque</button>
+        </div>
+        <div id="touch-history" class="space-y-1 text-xs text-slate-300"></div>
+      </div>
+
+      <!-- Mensaje de las 12:00 AM -->
+      <div class="glass-card rounded-3xl p-5 space-y-3">
+        <h2 class="font-black text-sm uppercase tracking-wider text-emerald-300">Mensaje de las 12:00 AM</h2>
+        <textarea id="midnight-msg" rows="3" placeholder="Escribe algo para cuando marque medianoche..." class="w-full rounded-2xl bg-black/35 border border-emerald-500/25 p-3 text-sm text-white outline-none"></textarea>
+        <button id="btn-save-midnight" type="button" class="btn-accent px-4 py-2 rounded-xl text-xs">Guardar mensaje</button>
+      </div>
+
+      <!-- Retos en pareja -->
+      <div class="glass-card rounded-3xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-black text-sm uppercase tracking-wider text-emerald-300">Retos en pareja</h2>
+          <div class="flex gap-2">
+            <button id="btn-daily-noti" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10">Noti diaria: OFF</button>
+            <button id="btn-test-challenge" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-200">Probar reto hoy</button>
+          </div>
+        </div>
+        <div id="challenges-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Foto en Inicio + Respaldo JSON -->
+      <div class="glass-card rounded-3xl p-5 space-y-3">
+        <h2 class="font-black text-sm uppercase tracking-wider text-emerald-300">Nuestra foto en Inicio &amp; Respaldo</h2>
+        <div id="home-photo-wrap" class="hidden rounded-2xl overflow-hidden border border-emerald-400/25">
+          <img id="home-photo-img" src="" alt="Foto en inicio" class="w-full h-48 object-cover" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <label class="py-2.5 px-3 rounded-xl text-xs font-bold bg-white/10 text-center cursor-pointer">
+            Nuestra foto en Inicio
+            <input id="home-photo-input" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button id="btn-export-json" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200">Respaldo JSON</button>
+          <label class="py-2.5 px-3 rounded-xl text-xs font-bold bg-white/10 text-center cursor-pointer">
+            Restaurar JSON
+            <input id="import-json-input" type="file" accept="application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: La Casa 3D -->
+    <section id="tab-house" class="tab-panel hidden space-y-4">
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 class="font-black text-base text-white">Casa botánica 3D — Mochi</h2>
+            <p class="text-xs text-slate-300">Arrastra para girar la cámara.</p>
+          </div>
+          <div class="flex gap-2">
+            <label class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200 cursor-pointer">
+              + Cambiar foto cuadro
+              <input id="frame-photo-input" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="btn-clear-frame" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10">Quitar foto</button>
+          </div>
+        </div>
+        <canvas id="house-canvas"></canvas>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="rounded-xl bg-black/35 p-2.5">Hambre: <strong id="stat-hunger">80</strong>%</div>
+          <div class="rounded-xl bg-black/35 p-2.5">Higiene: <strong id="stat-hygiene">85</strong>%</div>
+          <div class="rounded-xl bg-black/35 p-2.5">Energía: <strong id="stat-energy">90</strong>%</div>
+          <div class="rounded-xl bg-black/35 p-2.5">Amor: <strong id="stat-love">95</strong>%</div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" data-care="hunger" class="care-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200">Alimentar</button>
+          <button type="button" data-care="hygiene" class="care-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200">Bañar</button>
+          <button type="button" data-care="energy" class="care-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200">Dormir</button>
+          <button type="button" data-care="love" class="care-btn py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200">Mimar</button>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-decor="plant" class="decor-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10">Maceta</button>
+          <button type="button" data-decor="lamp" class="decor-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10">Lámpara</button>
+          <button type="button" data-decor="cushion" class="decor-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10">Cojín</button>
+          <button type="button" data-decor="scratcher" class="decor-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10">Rascador</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Agenda -->
+    <section id="tab-calendar" class="tab-panel hidden space-y-4">
+      <div class="glass-card rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <button id="cal-prev" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10">◀</button>
+          <h2 id="cal-title" class="font-black text-base text-white">Mes</h2>
+          <button id="cal-next" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10">▶</button>
+        </div>
+        <div id="cal-grid" class="grid grid-cols-7 gap-1.5 text-center text-xs"></div>
+        <div class="space-y-2 pt-2 border-t border-white/10">
+          <div id="cal-selected-label" class="text-xs font-bold text-emerald-300">Día seleccionado</div>
+          <div class="flex gap-2">
+            <input id="cal-plan-input" type="text" placeholder="Agregar plan..." class="flex-1 rounded-xl bg-black/35 border border-emerald-500/25 px-3 py-2 text-sm outline-none" />
+            <button id="cal-add-btn" type="button" class="btn-accent px-4 py-2 rounded-xl text-xs">Guardar</button>
+          </div>
+          <ul id="cal-plans-list" class="space-y-1.5 text-xs text-slate-200"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Cartas -->
+    <section id="tab-letters" class="tab-panel hidden space-y-4">
+      <div class="glass-card rounded-3xl p-5 space-y-3">
+        <h2 class="font-black text-base text-white">Cartas para nosotros</h2>
+        <input id="letter-title" type="text" placeholder="Título de la carta..." class="w-full rounded-xl bg-black/35 border border-emerald-500/25 px-3 py-2 text-sm outline-none" />
+        <textarea id="letter-body" rows="4" placeholder="Escribe tu carta..." class="w-full rounded-xl bg-black/35 border border-emerald-500/25 p-3 text-sm outline-none"></textarea>
+        <button id="btn-save-letter" type="button" class="btn-accent px-4 py-2.5 rounded-xl text-xs">Guardar carta</button>
+        <div id="letters-list" class="space-y-2.5 pt-2"></div>
+      </div>
+    </section>
+
+    <!-- Tab: Juego -->
+    <section id="tab-game" class="tab-panel hidden space-y-4">
+      <div class="glass-card rounded-3xl p-5 space-y-3 text-center">
+        <div class="flex items-center justify-between text-xs font-bold text-emerald-300">
+          <span>Atrapa hojas (20s)</span>
+          <span>Puntos: <span id="game-score">0</span> • Récord: <span id="game-best">0</span></span>
+        </div>
+        <div id="game-arena" class="relative h-64 rounded-2xl bg-black/40 border border-emerald-500/25 overflow-hidden flex items-center justify-center">
+          <button id="btn-start-game" type="button" class="btn-accent px-5 py-2.5 rounded-2xl text-sm">Iniciar ronda</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navegación inferior -->
+  <nav id="bottom-nav" class="hidden fixed bottom-0 inset-x-0 z-40 bg-[#07120e]/95 border-t border-emerald-500/20 backdrop-blur-md">
+    <div class="max-w-2xl mx-auto grid grid-cols-5 gap-1 p-2 text-[11px] font-bold">
+      <button type="button" data-tab="home" class="tab-btn active py-2 rounded-xl border border-transparent">Inicio</button>
+      <button type="button" data-tab="house" class="tab-btn py-2 rounded-xl border border-transparent">Casa 3D</button>
+      <button type="button" data-tab="calendar" class="tab-btn py-2 rounded-xl border border-transparent">Agenda</button>
+      <button type="button" data-tab="letters" class="tab-btn py-2 rounded-xl border border-transparent">Cartas</button>
+      <button type="button" data-tab="game" class="tab-btn py-2 rounded-xl border border-transparent">Juego</button>
+    </div>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const START_DATE = new Date('2024-01-05T00:00:00');
+    const TARGET_2027 = new Date('2027-01-01T00:00:00');
+    const STORAGE_KEY = 'ja_app_state_v1';
+
+    const DEFAULT_STATE = {
+      profile: '',
+      coverPhoto: '',
+      homePhoto: '',
+      framePhoto: '',
+      widgetPreset: 'Locket',
+      touches: [],
+      midnightMsg: '',
+      dailyNoti: false,
+      challenges: [
+        { text: 'Mandarnos una foto de lo que estamos viendo ahora', done: false },
+        { text: 'Escribir 3 cosas que amamos de hoy', done: false },
+        { text: 'Escuchar una canción juntos', done: false }
+      ],
+      pet: { hunger: 80, hygiene: 85, energy: 90, love: 95 },
+      decor: { plant: true, lamp: true, cushion: true, scratcher: false },
+      plans: {},
+      letters: [],
+      bestScore: 0
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...DEFAULT_STATE, ...JSON.parse(raw), pet: { ...DEFAULT_STATE.pet, ...(JSON.parse(raw).pet || {}) }, decor: { ...DEFAULT_STATE.decor, ...(JSON.parse(raw).decor || {}) } } : structuredClone(DEFAULT_STATE);
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    let state = loadState();
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { showToast('No se pudo guardar (límite de espacio).'); }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
+    function updateTimers() {
+      const now = new Date();
+      const ready = now >= TARGET_2027;
+      const diff = Math.max(0, TARGET_2027 - now);
+      document.getElementById('cd-days').textContent = String(Math.floor(diff / 86400000));
+      document.getElementById('cd-hours').textContent = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
+      document.getElementById('cd-mins').textContent = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+      document.getElementById('cd-secs').textContent = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+
+      document.getElementById('lock-title').textContent = ready ? 'Bienvenidos a su lugar seguro' : 'J & A';
+      const btn = document.getElementById('btn-unlock');
+      btn.disabled = !ready;
+      btn.textContent = ready ? '💚 Iniciar' : '🔒 Bloqueado hasta 2027';
+
+      let y = now.getFullYear() - START_DATE.getFullYear();
+      let m = now.getMonth() - START_DATE.getMonth();
+      let d = now.getDate() - START_DATE.getDate();
+      if (d < 0) { m -= 1; d += new Date(now.getFullYear(), now.getMonth(), 0).getDate(); }
+      if (m < 0) { y -= 1; m += 12; }
+      document.getElementById('together-main').textContent = `${y} años • ${m} meses • ${d} días • ${now.getHours()}h`;
+      document.getElementById('together-clock').textContent = now.toTimeString().slice(0, 8);
+
+      const next5 = new Date(now.getFullYear(), now.getMonth(), now.getDate() >= 5 ? 5 : 5);
+      if (now.getDate() >= 5) next5.setMonth(next5.getMonth() + 1);
+      const days5 = Math.max(0, Math.ceil((next5 - now) / 86400000));
+      document.getElementById('next-anniv-label').textContent = `Próximo día 5: ${days5}d`;
+    }
+
+    function openApp() {
+      document.getElementById('lock-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('bottom-nav').classList.remove('hidden');
+      if (!state.profile) {
+        document.getElementById('profile-modal').classList.remove('hidden');
+      }
+      renderAll();
+      initHouse3D();
+    }
+
+    function renderProfile() {
+      document.getElementById('active-profile-label').textContent = `Perfil: ${state.profile || 'Sin elegir'}`;
+    }
+
+    function renderWidget() {
+      const presets = { Locket: 'Pensando en ti hoy 💚', Gatito: 'Mochi te manda ronroneos 🐱', Amor: 'Cada día contigo vale oro ✨' };
+      document.getElementById('widget-badge').textContent = `Widget • ${state.widgetPreset}`;
+      document.getElementById('widget-text').textContent = presets[state.widgetPreset] || presets.Locket;
+      const last = state.touches[0];
+      document.getElementById('widget-touch-status').textContent = last ? `Último toque: ${last.from} (${last.time})` : 'Sin toques recientes aún.';
+      document.getElementById('touch-history').innerHTML = state.touches.slice(0, 4).map(t => `<div>• ${t.from} mandó toque — ${t.time}</div>`).join('');
+    }
+
+    function renderChallenges() {
+      const box = document.getElementById('challenges-list');
+      box.innerHTML = '';
+      state.challenges.forEach((c, idx) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = `w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between border ${c.done ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100' : 'bg-black/30 border-white/10 text-slate-200'}`;
+        row.innerHTML = `<span>${c.text}</span><span>${c.done ? '✓' : '○'}</span>`;
+        row.addEventListener('click', () => {
+          state.challenges[idx].done = !state.challenges[idx].done;
+          saveState();
+          renderChallenges();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function renderPhotos() {
+      if (state.coverPhoto) {
+        document.getElementById('cover-preview-img').src = state.coverPhoto;
+        document.getElementById('cover-preview-wrap').classList.remove('hidden');
+      }
+      if (state.homePhoto) {
+        document.getElementById('home-photo-img').src = state.homePhoto;
+        document.getElementById('home-photo-wrap').classList.remove('hidden');
+      }
+    }
+
+    function renderPetStats() {
+      document.getElementById('stat-hunger').textContent = state.pet.hunger;
+      document.getElementById('stat-hygiene').textContent = state.pet.hygiene;
+      document.getElementById('stat-energy').textContent = state.pet.energy;
+      document.getElementById('stat-love').textContent = state.pet.love;
+    }
+
+    // Agenda
+    let calDate = new Date();
+    let selectedDayKey = new Date().toISOString().slice(0, 10);
+    function renderCalendar() {
+      const y = calDate.getFullYear(), m = calDate.getMonth();
+      document.getElementById('cal-title').textContent = calDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const grid = document.getElementById('cal-grid');
+      grid.innerHTML = '';
+      for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = d;
+        const hasPlan = (state.plans[key] || []).length > 0;
+        btn.className = `py-2 rounded-lg font-bold ${key === selectedDayKey ? 'bg-emerald-500 text-slate-950' : hasPlan ? 'bg-emerald-500/25 text-emerald-200' : 'bg-white/5 text-slate-300'}`;
+        btn.addEventListener('click', () => { selectedDayKey = key; renderCalendar(); });
+        grid.appendChild(btn);
+      }
+      document.getElementById('cal-selected-label').textContent = `Planes para ${selectedDayKey}`;
+      const list = document.getElementById('cal-plans-list');
+      list.innerHTML = (state.plans[selectedDayKey] || []).map((p, i) => `<li class="flex justify-between bg-black/30 px-3 py-1.5 rounded-lg"><span>${p}</span><button type="button" data-del="${i}" class="text-rose-300">✕</button></li>`).join('');
+      list.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+        state.plans[selectedDayKey].splice(Number(b.dataset.del), 1);
+        saveState();
+        renderCalendar();
+      }));
+    }
+
+    // Cartas
+    function renderLetters() {
+      const box = document.getElementById('letters-list');
+      box.innerHTML = state.letters.map(l => `
+        <article class="rounded-2xl bg-black/35 border border-emerald-500/20 p-3.5 space-y-1">
+          <div class="flex justify-between text-xs text-emerald-300 font-bold"><span>${l.title}</span><span>${l.from} • ${l.date}</span></div>
+          <p class="text-sm text-slate-100 whitespace-pre-line">${l.body}</p>
+        </article>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderProfile();
+      renderWidget();
+      renderChallenges();
+      renderPhotos();
+      renderPetStats();
+      renderCalendar();
+      renderLetters();
+      document.getElementById('midnight-msg').value = state.midnightMsg || '';
+      document.getElementById('btn-daily-noti').textContent = `Noti diaria: ${state.dailyNoti ? 'ON' : 'OFF'}`;
+      document.getElementById('game-best').textContent = state.bestScore || 0;
+    }
+
+    // Three.js Casa 3D
+    let houseInited = false, frameMesh, decorMeshes = {};
+    function initHouse3D() {
+      if (houseInited || !window.THREE) return;
+      houseInited = true;
+      const canvas = document.getElementById('house-canvas');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1f18);
+      const camera = new THREE.PerspectiveCamera(45, canvas.clientWidth / 270, 0.1, 100);
+      camera.position.set(0, 1.8, 5.4);
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setSize(canvas.clientWidth, 270, false);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      const dir = new THREE.DirectionalLight(0xd1fae5, 0.9);
+      dir.position.set(3, 5, 4);
+      scene.add(dir);
+
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 4), new THREE.MeshStandardMaterial({ color: 0x264638 }));
+      floor.position.y = -0.8;
+      scene.add(floor);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, 0.15), new THREE.MeshStandardMaterial({ color: 0x163529 }));
+      backWall.position.set(0, 0.5, -1.9);
+      scene.add(backWall);
+
+      // Mochi
+      const cat = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 20), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      body.scale.set(1, 0.85, 1.2);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      head.position.set(0, 0.45, 0.35);
+      cat.add(body, head);
+      cat.position.set(0, -0.25, 0.2);
+      scene.add(cat);
+
+      // Cuadro
+      frameMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.95), new THREE.MeshStandardMaterial({ color: 0x34d399 }));
+      frameMesh.position.set(0, 0.85, -1.8);
+      scene.add(frameMesh);
+      updateFrameTexture();
+
+      decorMeshes.plant = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.45, 12), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+      decorMeshes.plant.position.set(-1.7, -0.45, -1.2);
+      scene.add(decorMeshes.plant);
+
+      decorMeshes.lamp = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.35, 12), new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.4 }));
+      decorMeshes.lamp.position.set(1.7, 0.1, -1.2);
+      scene.add(decorMeshes.lamp);
+
+      decorMeshes.cushion = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 0.65), new THREE.MeshStandardMaterial({ color: 0x6ee7b7 }));
+      decorMeshes.cushion.position.set(0.9, -0.62, 0.8);
+      scene.add(decorMeshes.cushion);
+
+      decorMeshes.scratcher = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      decorMeshes.scratcher.position.set(-1.4, -0.3, 0.7);
+      scene.add(decorMeshes.scratcher);
+      syncDecorVisibility();
+
+      let drag = false, prevX = 0;
+      canvas.addEventListener('pointerdown', e => { drag = true; prevX = e.clientX; });
+      window.addEventListener('pointerup', () => drag = false);
+      canvas.addEventListener('pointermove', e => {
+        if (!drag) return;
+        scene.rotation.y += (e.clientX - prevX) * 0.01;
+        prevX = e.clientX;
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        cat.position.y = -0.25 + Math.sin(Date.now() * 0.004) * 0.04;
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    function syncDecorVisibility() {
+      Object.keys(decorMeshes).forEach(k => {
+        if (decorMeshes[k]) decorMeshes[k].visible = Boolean(state.decor[k]);
+      });
+    }
+
+    function updateFrameTexture() {
+      if (!frameMesh || !window.THREE) return;
+      if (!state.framePhoto) {
+        frameMesh.material.map = null;
+        frameMesh.material.color.setHex(0x34d399);
+        frameMesh.material.needsUpdate = true;
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const tex = new THREE.Texture(img);
+        tex.needsUpdate = true;
+        frameMesh.material.map = tex;
+        frameMesh.material.color.setHex(0xffffff);
+        frameMesh.material.needsUpdate = true;
+      };
+      img.src = state.framePhoto;
+    }
+
+    // Eventos
+    document.getElementById('btn-unlock').addEventListener('click', () => { if (new Date() >= TARGET_2027) openApp(); });
+    document.getElementById('btn-lock-again').addEventListener('click', () => {
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('bottom-nav').classList.add('hidden');
+      document.getElementById('lock-screen').classList.remove('hidden');
+    });
+
+    document.querySelectorAll('.profile-choice').forEach(btn => btn.addEventListener('click', () => {
+      state.profile = btn.dataset.profile;
+      saveState();
+      document.getElementById('profile-modal').classList.add('hidden');
+      renderProfile();
+      showToast(`Perfil guardado: ${state.profile}`);
+    }));
+    document.getElementById('btn-change-profile').addEventListener('click', () => document.getElementById('profile-modal').classList.remove('hidden'));
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+    }));
+
+    document.querySelectorAll('.widget-preset').forEach(b => b.addEventListener('click', () => {
+      state.widgetPreset = b.dataset.preset;
+      saveState();
+      renderWidget();
+    }));
+
+    document.getElementById('btn-enable-notis').addEventListener('click', async () => {
+      if (!('Notification' in window)) return showToast('Tu navegador no soporta notificaciones.');
+      const perm = await Notification.requestPermission();
+      showToast(perm === 'granted' ? 'Notificaciones activadas.' : 'Permiso no concedido.');
+    });
+
+    document.getElementById('btn-copy-link').addEventListener('click', () => {
+      const inp = document.createElement('input');
+      inp.value = location.href;
+      document.body.appendChild(inp);
+      inp.select();
+      document.execCommand('copy');
+      inp.remove();
+      showToast('Enlace copiado.');
+    });
+
+    document.getElementById('btn-send-touch').addEventListener('click', () => {
+      const from = state.profile || 'Josué';
+      const time = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      state.touches.unshift({ from, time });
+      state.touches = state.touches.slice(0, 12);
+      saveState();
+      renderWidget();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('J & A', { body: `${from} te mandó un toque 💚` });
+      }
+      showToast(`Toque enviado como ${from}`);
+    });
+
+    document.getElementById('btn-save-midnight').addEventListener('click', () => {
+      state.midnightMsg = document.getElementById('midnight-msg').value;
+      saveState();
+      showToast('Mensaje guardado.');
+    });
+
+    document.getElementById('btn-daily-noti').addEventListener('click', () => {
+      state.dailyNoti = !state.dailyNoti;
+      saveState();
+      renderAll();
+      showToast(`Notificación diaria ${state.dailyNoti ? 'activada' : 'desactivada'}.`);
+    });
+
+    document.getElementById('btn-test-challenge').addEventListener('click', () => {
+      const pick = state.challenges[Math.floor(Math.random() * state.challenges.length)];
+      showToast(`Reto: ${pick.text}`);
+    });
+
+    function readImageFile(input, cb) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => cb(String(reader.result || ''));
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('cover-photo-input').addEventListener('change', e => readImageFile(e.target, url => { state.coverPhoto = url; saveState(); renderPhotos(); showToast('Portada actualizada.'); }));
+    document.getElementById('home-photo-input').addEventListener('change', e => readImageFile(e.target, url => { state.homePhoto = url; saveState(); renderPhotos(); showToast('Foto de inicio actualizada.'); }));
+    document.getElementById('frame-photo-input').addEventListener('change', e => readImageFile(e.target, url => { state.framePhoto = url; saveState(); updateFrameTexture(); showToast('Cuadro 3D actualizado.'); }));
+    document.getElementById('btn-clear-frame').addEventListener('click', () => { state.framePhoto = ''; saveState(); updateFrameTexture(); showToast('Foto del cuadro quitada.'); });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'respaldo-j-y-a.json';
+      a.click();
+      showToast('Respaldo JSON descargado.');
+    });
+
+    document.getElementById('import-json-input').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          state = { ...DEFAULT_STATE, ...JSON.parse(String(r.result)) };
+          saveState();
+          renderAll();
+          updateFrameTexture();
+          showToast('Respaldo restaurado.');
+        } catch { showToast('Archivo JSON inválido.'); }
+      };
+      r.readAsText(file);
+    });
+
+    document.querySelectorAll('.care-btn').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.care;
+      state.pet[k] = Math.min(100, state.pet[k] + 10);
+      saveState();
+      renderPetStats();
+      showToast('Mochi te lo agradece 💚');
+    }));
+
+    document.querySelectorAll('.decor-btn').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.decor;
+      state.decor[k] = !state.decor[k];
+      saveState();
+      syncDecorVisibility();
+    }));
+
+    document.getElementById('cal-prev').addEventListener('click', () => { calDate.setMonth(calDate.getMonth() - 1); renderCalendar(); });
+    document.getElementById('cal-next').addEventListener('click', () => { calDate.setMonth(calDate.getMonth() + 1); renderCalendar(); });
+    document.getElementById('cal-add-btn').addEventListener('click', () => {
+      const inp = document.getElementById('cal-plan-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      state.plans[selectedDayKey] = state.plans[selectedDayKey] || [];
+      state.plans[selectedDayKey].push(val);
+      inp.value = '';
+      saveState();
+      renderCalendar();
+    });
+
+    document.getElementById('btn-save-letter').addEventListener('click', () => {
+      const title = document.getElementById('letter-title').value.trim() || 'Sin título';
+      const body = document.getElementById('letter-body').value.trim();
+      if (!body) return showToast('Escribe algo en la carta.');
+      state.letters.unshift({ title, body, from: state.profile || 'Josué', date: new Date().toLocaleDateString('es-ES') });
+      document.getElementById('letter-title').value = '';
+      document.getElementById('letter-body').value = '';
+      saveState();
+      renderLetters();
+      showToast('Carta guardada.');
+    });
+
+    // Juego Atrapa hojas
+    let gameTimer = null, leafTimer = null, score = 0;
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      const arena = document.getElementById('game-arena');
+      score = 0;
+      document.getElementById('game-score').textContent = '0';
+      arena.innerHTML = '';
+      clearInterval(gameTimer);
+      clearInterval(leafTimer);
+
+      leafTimer = setInterval(() => {
+        const leaf = document.createElement('button');
+        leaf.type = 'button';
+        leaf.textContent = '🍃';
+        leaf.className = 'absolute text-2xl transition-transform active:scale-125';
+        leaf.style.left = `${10 + Math.random() * 80}%`;
+        leaf.style.top = `${10 + Math.random() * 75}%`;
+        leaf.addEventListener('click', () => {
+          score += 1;
+          document.getElementById('game-score').textContent = String(score);
+          leaf.remove();
+        });
+        arena.appendChild(leaf);
+        setTimeout(() => leaf.remove(), 1400);
+      }, 650);
+
+      gameTimer = setTimeout(() => {
+        clearInterval(leafTimer);
+        arena.innerHTML = '';
+        if (score > state.bestScore) { state.bestScore = score; saveState(); }
+        document.getElementById('game-best').textContent = String(state.bestScore);
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'btn-accent px-5 py-2.5 rounded-2xl text-sm';
+        retry.textContent = `Terminó (${score} pts) — Jugar de nuevo`;
+        retry.addEventListener('click', () => document.getElementById('btn-start-game').click());
+        arena.appendChild(retry);
+      }, 20000);
+    });
+
+    updateTimers();
+    setInterval(updateTimers, 1000);
+  </script>
+</body>
+</html>
